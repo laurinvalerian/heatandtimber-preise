@@ -4,8 +4,9 @@
 // unbegrenzte Minuten), liest /products.json genau wie scripts/sammler-shopify.mjs (gleiche Adresse, Kennung, Markt-Cookie,
 // Pausen) und legt die Rohdaten als roh.tgz ins Release "roh". Den Abruf startet und holt scripts/roh-ersatz.mjs im Datenlauf.
 // Quelle ist diese Datei im Hauptrepo; nach einer Änderung die Kopie im öffentlichen Repo nachführen.
-// Lauf: SHOPS='[{"id":"...","base":"https://...","land":"uk"}]' node roh.mjs   Ergebnis: roh/<id>.json, roh/stand.json
-import { writeFileSync, mkdirSync } from 'node:fs';
+// Lauf: SHOPS='[{"id":"...","base":"https://...","land":"uk"}]' LAUF=<kennung> node roh.mjs, ohne SHOPS aus auftrag.json ({ lauf, shops },
+// vom Datenlauf auf den Branch auftrag gelegt)   Ergebnis: roh/<id>.json, roh/stand.json (mit _lauf)
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 
 const KENNUNG = 'Mozilla/5.0 (heatandtimber-daten)';
 const SEITE = 250;
@@ -32,9 +33,10 @@ export async function shopLesen(s, { abruf = fetch, pause = warte } = {}) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const shops = JSON.parse(process.env.SHOPS || '[]');
+  const auftrag = !process.env.SHOPS && existsSync('auftrag.json') ? JSON.parse(readFileSync('auftrag.json', 'utf8')) : null;
+  const shops = auftrag ? auftrag.shops : JSON.parse(process.env.SHOPS || '[]');
   mkdirSync('roh', { recursive: true });
-  const stand = {};
+  const stand = { _lauf: String(auftrag?.lauf ?? process.env.LAUF ?? '').slice(0, 80) };
   for (const s of shops) {
     if (!gueltig(s)) { console.error(`ungültiger Eintrag: ${JSON.stringify(s).slice(0, 120)}`); continue; }
     try {

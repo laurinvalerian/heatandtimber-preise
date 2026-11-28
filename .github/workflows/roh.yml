@@ -2,17 +2,21 @@
 # Datenlaufs (Heim-IP) mit HTTP 429 ab. Der Datenlauf startet diesen Workflow (scripts/roh-ersatz.mjs im Hauptrepo) mit der
 # Liste der Shops, wartet und holt roh.tgz aus dem Release "roh". Gelesen wird wie im Datenlauf (roh.mjs).
 name: roh
-run-name: roh ${{ inputs.lauf }}
+run-name: roh ${{ inputs.lauf || github.event.head_commit.message }}
 on:
+  # Auftrag als Datei auf dem Branch auftrag (auftrag.json mit lauf und shops): so startet der Datenlauf den Abruf mit einem
+  # Token, das nur Inhalte schreiben darf; workflow_dispatch bleibt für Handstarts
+  push:
+    branches: [auftrag]
   workflow_dispatch:
     inputs:
       shops:
         description: 'JSON-Liste [{id, base, land}]'
-        required: true
+        required: false
         type: string
       lauf:
         description: 'Kennung des Datenlaufs'
-        required: true
+        required: false
         type: string
 permissions:
   contents: write
@@ -29,9 +33,11 @@ jobs:
         run: node roh.mjs
         env:
           SHOPS: ${{ inputs.shops }}
+          LAUF: ${{ inputs.lauf }}
       - name: Ins Release legen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tar czf roh.tgz roh
-          gh release upload roh roh.tgz --clobber -R "$GITHUB_REPOSITORY"
+          cp roh/stand.json stand.json
+          gh release upload roh roh.tgz stand.json --clobber -R "$GITHUB_REPOSITORY"
